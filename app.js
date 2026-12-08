@@ -237,7 +237,11 @@
     ({ today: renderToday, history: renderHistory, progress: renderProgress, plan: renderPlan, settings: renderSettings })[tab]();
   }
   window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
-  $('#refreshBtn').addEventListener('click', () => location.reload());
+  $('#refreshBtn').addEventListener('click', () => {
+    const go = () => location.reload();
+    if (!('serviceWorker' in navigator)) return go();
+    navigator.serviceWorker.getRegistration().then((r) => (r ? r.update() : null)).catch(() => {}).finally(go);
+  });
 
   // ---------- TODAY ----------
   function renderToday() {
@@ -672,7 +676,13 @@
   // ---------- Boot ----------
   load();
   route();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // When an app update installs, reload once so the new version shows right away (a live workout is kept in the draft).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   // Expose a tiny API for tests/debugging.
   window.LiftLog = { suggest: (id) => suggest(EX[id]), stats, db: () => db, detectPRs, analyse: (id, sets) => analyse(EX[id], sets) };
 })();

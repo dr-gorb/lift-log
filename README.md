@@ -49,7 +49,7 @@ Everything lives in [`program.js`](program.js). Each exercise looks like:
 - Optional fields: `type: 'assisted' | 'bodyweight' | 'power'`, `perHand: true`, `perSide: true`, `dropLast: true`.
 - `failure`: `last`, `all`, `near` or `none` (see the Plan tab).
 - How-to guides (the "How to do it" dropdown) live in [`guides.js`](guides.js), keyed by the same `id`. Start/finish photos are `images/guides/<id>-0.jpg` and `-1.jpg`, from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The Med Ball Rotational Throw has no photo because the database has no good match.
-- After editing, bump `CACHE` in `sw.js` (for example `liftlog-v2`) so phones pick up the change.
+- After editing, bump `CACHE` in `sw.js` (for example `liftlog-v5`) and the `?v=` numbers in `index.html` so phones pick up the change. The app reloads itself once when the update installs.
 
 ## Google Sheet sync (optional)
 
