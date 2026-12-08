@@ -16,8 +16,14 @@
   function guideHtml(id) {
     const g = G[id]; if (!g) return '';
     const list = (title, items, ordered) => (items && items.length ? `<div class="g-sec"><b>${title}</b><${ordered ? 'ol' : 'ul'}>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}></div>` : '');
+    const ph = (window.GUIDE_PHOTOS || {})[id];
+    let photos = '';
+    if (ph != null) {
+      const o = typeof ph === 'string' ? { files: [id + '-0', id + '-1'], labels: ['Start', 'Finish'], note: ph } : ph;
+      photos = `<div class="g-photos">${o.files.map((f, i) => `<figure><img src="images/guides/${f}.jpg" alt="${esc(o.labels[i])}" loading="lazy"><figcaption>${esc(o.labels[i])}</figcaption></figure>`).join('')}</div>${o.note ? `<div class="g-note">${esc(o.note)}</div>` : ''}`;
+    }
     return `<details class="guide" data-guide="${id}"${openGuides.has(id) ? ' open' : ''}><summary>How to do it</summary><div class="g-body">
-      ${list('Setup', g.setup)}${list('Each rep', g.steps, true)}${list('Avoid', g.avoid)}${g.alt ? `<div class="g-sec"><b>Machine taken?</b> ${esc(g.alt)}</div>` : ''}</div></details>`;
+      ${photos}${list('Setup', g.setup)}${list('Each rep', g.steps, true)}${list('Avoid', g.avoid)}${g.alt ? `<div class="g-sec"><b>Machine taken?</b> ${esc(g.alt)}</div>` : ''}</div></details>`;
   }
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details.guide')) d.open ? openGuides.add(d.dataset.guide) : openGuides.delete(d.dataset.guide); }, true);
   const dayIndex = (id) => P.days.findIndex((d) => d.id === id);
@@ -572,7 +578,7 @@
       <h3>Proximity to failure (RIR = reps in reserve)</h3><ul class="small">${Object.values(P.failureRules).map((f) => `<li><b>${esc(f.label)}:</b> ${esc(f.detail)}</li>`).join('')}</ul></div>
       <div class="card warmup"><h3>Every day: ${esc(P.warmup.title)}</h3><ul>${P.warmup.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${guideHtml('warmup')}</div>
       ${P.days.map((d) => `<div class="card"><h3>${esc(d.name)} <span class="muted small">${esc(d.focus)}</span></h3>${d.exercises.map((e) => { const ex = EX[e.id]; return `<div class="plan-ex"><b>${esc(ex.name)}</b><div class="meta">${ex.sets} × ${ex.min === ex.max ? ex.min : ex.min + '–' + ex.max}${ex.perSide ? '/side' : ''} · rest ${ex.rest}s · +${ex.inc ? fmtW(ex.inc) + ' ' + unit() + (ex.perHand ? '/hand' : '') : 'reps'}${isAssisted(ex) ? ' (assisted: lower = better)' : ''} · ${esc(P.failureRules[ex.failure].label)}</div><div class="meta"><i>${esc(ex.cue)}</i></div>${guideHtml(ex.id)}</div>`; }).join('')}</div>`).join('')}
-      <p class="muted small">Chest volume: Day A 9 sets + Day D 9 sets = 18/week. Edit the program in <code>program.js</code>.</p>`;
+      <p class="muted small">Chest volume: Day A 9 sets + Day D 9 sets = 18/week. Edit the program in <code>program.js</code>. Exercise photos: free-exercise-db (public domain).</p>`;
   }
 
   // ---------- SETTINGS ----------

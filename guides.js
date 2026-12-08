@@ -176,3 +176,24 @@ window.GUIDES = {
     avoid: ['Sitting back on your heels (that\'s a hip hinge, not a crunch).', 'Pulling with your arms.']
   }
 };
+
+// Start / finish photos from free-exercise-db (public domain, github.com/yuhonas/free-exercise-db).
+// Files live in images/guides/<id>-0.jpg (start) and <id>-1.jpg (finish).
+// The note explains where the photo is a close variation rather than the exact exercise.
+window.GUIDE_PHOTOS = {
+  bench: '', incline_db: '', pec_deck: '', db_shoulder: '',
+  lateral: 'Photo shows the seated version. Standing works the same way.',
+  pushdown: '',
+  assisted_pullup: 'Photo shows a band-assisted pull-up. The machine version moves the same way.',
+  machine_row: '', lat_pulldown: '', rear_delt: '',
+  bayesian_curl: 'Photo shows a regular cable curl. For the Bayesian version, face away from the machine so your arm starts behind you.',
+  hammer_preacher: 'Photo shows a machine preacher curl. Use a hammer (palms facing in) grip.',
+  knee_raise: 'Photo shows straight legs. Bend your knees for this version.',
+  hack_squat: '', rdl: '',
+  split_squat: 'Photo shows the back foot on the floor. For the Bulgarian version, rest it on a bench behind you.',
+  hip_thrust: '', leg_curl: '', woodchop: '', pallof: '',
+  incline_press: '', chest_press: '',
+  sa_row: 'Photo shows a seated one-arm row. Let your torso rotate as you pull.',
+  cable_fly_lh: '', face_pull: '', cable_crunch: '',
+  warmup: { files: ['warmup_band-0', 'warmup_band-1', 'warmup_cat-0', 'warmup_cat-1'], labels: ['Band pull-apart: start', 'Band pull-apart: finish', 'Cat-cow: cat', 'Cat-cow: cow'], note: '' }
+};
