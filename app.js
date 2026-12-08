@@ -29,7 +29,7 @@
   const dayIndex = (id) => P.days.findIndex((d) => d.id === id);
 
   // ---------- Storage ----------
-  const DEFAULT_SETTINGS = { weeklyGoal: 3, unit: 'lb', nextDay: 0, syncUrl: '', syncToken: '', lastSync: null };
+  const DEFAULT_SETTINGS = { weeklyGoal: 3, unit: 'lb', nextDay: 0, syncUrl: '', syncToken: '', lastSync: null, ghRepo: '', ghToken: '', ghPath: 'lift-log.json', ghLastSync: null, updated: 0 };
   let db;
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
@@ -40,6 +40,7 @@
       save();
     }
     db.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings);
+    if (!Array.isArray(db.deleted)) db.deleted = []; // ids of deleted sessions, so deletes sync too
   }
   function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
 
@@ -377,10 +378,11 @@
     }));
     if (!sets.length) { if (confirm('No sets are checked off. Discard this workout?')) { db.draft = null; save(); stopRest(); renderToday(); } return; }
     const session = { id: d.id, date: d.date, dayId: d.dayId, start: d.start, end: new Date().toISOString(), notes: d.notes || '', sets };
+    session.updated = Date.now();
     db.sessions.push(session);
     const prs = detectPRs(session);
     db.draft = null;
-    db.settings.nextDay = (dayIndex(d.dayId) + 1) % P.days.length;
+    db.settings.nextDay = (dayIndex(d.dayId) + 1) % P.days.length; db.settings.updated = Date.now();
     save(); stopRest();
     const vol = sets.reduce((a, s) => a + (isAssisted(EX[s.ex] || {}) ? 0 : s.w * s.r * (EX[s.ex] && EX[s.ex].perHand ? 2 : 1)), 0);
     const next = P.days[db.settings.nextDay];
@@ -396,6 +398,7 @@
       <button class="btn block" data-close>Done</button>`);
     renderToday();
     if (db.settings.syncUrl) pushSheet(true);
+    ghSync(true);
   }
 
   // ---------- HISTORY ----------
@@ -413,7 +416,7 @@
     }).join('') : '<div class="card muted">No workouts yet.</div>');
     $$('[data-del]').forEach((b) => b.addEventListener('click', () => {
       if (!confirm('Delete this session?')) return;
-      db.sessions = db.sessions.filter((s) => s.id !== b.dataset.del); save(); renderHistory(); toast('Session deleted');
+      db.sessions = db.sessions.filter((s) => s.id !== b.dataset.del); if (!db.deleted.includes(b.dataset.del)) db.deleted.push(b.dataset.del); save(); renderHistory(); toast('Session deleted'); ghSync(true);
     }));
     $$('[data-edit]').forEach((b) => b.addEventListener('click', () => editSession(b.dataset.edit)));
   }
@@ -429,7 +432,7 @@
     $('#edCancel').addEventListener('click', renderHistory);
     $('#edSave').addEventListener('click', () => {
       const kept = $$('.edit-set[data-set]', el).map((row) => { const o = Object.assign({}, s.sets[+row.dataset.set]); $$('input', row).forEach((i) => { o[i.dataset.f] = num(i.value); }); if (o.w == null) o.w = 0; return o; }).filter((o) => o.r != null);
-      s.sets = kept; s.date = $('#edDate').value || s.date; s.notes = $('#edNotes').value; save(); renderHistory(); toast('Session updated');
+      s.sets = kept; s.date = $('#edDate').value || s.date; s.notes = $('#edNotes').value; s.updated = Date.now(); save(); renderHistory(); toast('Session updated'); ghSync(true);
     });
   }
 
@@ -596,6 +599,11 @@
       </div>
       <div class="card"><h3>Backup</h3><p class="muted small">Export everything as JSON. Import merges by session id.</p>
         <div class="row"><button class="btn small" id="exportBtn">Export JSON</button><label class="btn small ghost" style="display:inline-flex;align-items:center">Import JSON<input type="file" id="importFile" accept="application/json,.json" hidden></label></div></div>
+      <div class="card"><h3>GitHub backup</h3><p class="muted small">Saves your full history to a file in a <b>private</b> GitHub repository, and loads it on any device you set up. Syncs when the app opens and after every change. See the README for the 2-minute setup.</p>
+        <div class="field"><label>Private repository (owner/name)</label><input id="ghRepo" placeholder="dr-gorb/lift-log-data" value="${esc(s.ghRepo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div class="field"><label>Access token (fine-grained, Contents: read and write on that repository only)</label><input id="ghToken" type="password" value="${esc(s.ghToken)}" autocomplete="off"></div>
+        <div class="row"><button class="btn small" id="ghSyncBtn">Sync now</button></div>
+        <p class="muted small" id="ghStatus">${s.ghLastSync ? 'Last synced: ' + new Date(s.ghLastSync).toLocaleString() : 'Not set up'}</p></div>
       <div class="card"><h3>Google Sheet sync (optional)</h3><p class="muted small">See the README for the 4-step Apps Script setup.</p>
         <div class="field"><label>Web app URL</label><input id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(s.syncUrl)}"></div>
         <div class="field"><label>Token</label><input id="syncToken" type="password" value="${esc(s.syncToken)}"></div>
@@ -604,9 +612,12 @@
       <div class="card"><h3>Danger zone</h3><button class="btn small danger" id="resetBtn">Reset all data</button></div>
       <p class="muted small">Lift Log · data is stored on this device only (plus your Sheet, if set).</p>`;
     const bind = (id, fn) => $('#' + id).addEventListener('change', (e) => { fn(e.target.value); save(); });
-    bind('goal', (v) => (s.weeklyGoal = +v));
-    bind('unit', (v) => (s.unit = v));
-    bind('nextDay', (v) => (s.nextDay = +v));
+    bind('goal', (v) => { s.weeklyGoal = +v; s.updated = Date.now(); });
+    bind('unit', (v) => { s.unit = v; s.updated = Date.now(); });
+    bind('nextDay', (v) => { s.nextDay = +v; s.updated = Date.now(); });
+    bind('ghRepo', (v) => (s.ghRepo = v.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '')));
+    bind('ghToken', (v) => (s.ghToken = v.trim()));
+    $('#ghSyncBtn').addEventListener('click', () => ghSync(false));
     bind('syncUrl', (v) => (s.syncUrl = v.trim()));
     bind('syncToken', (v) => (s.syncToken = v.trim()));
     $('#exportBtn').addEventListener('click', exportJSON);
@@ -614,9 +625,9 @@
     $('#pushBtn').addEventListener('click', () => pushSheet(false));
     $('#pullBtn').addEventListener('click', pullSheet);
     $('#resetBtn').addEventListener('click', () => {
-      if (!confirm('Reset ALL data? This deletes every session on this device.')) return;
+      if (!confirm('Reset ALL data on this device? Your GitHub backup is not touched, and it will load again on the next sync.')) return;
       if (!confirm('Really? Export a backup first if unsure. This cannot be undone.')) return;
-      localStorage.removeItem(KEY); load(); db.sessions = []; db.settings.nextDay = 0; save(); toast('All data reset'); renderSettings();
+      const keep = { ghRepo: db.settings.ghRepo, ghToken: db.settings.ghToken }; localStorage.removeItem(KEY); load(); db.sessions = []; Object.assign(db.settings, keep, { nextDay: 0, ghLastSync: null }); save(); toast('Data on this device reset'); renderSettings();
     });
   }
   function exportJSON() {
@@ -673,9 +684,65 @@
     } catch (e) { setSyncStatus('Pull failed: ' + e.message); toast('Pull failed: ' + e.message); }
   }
 
+  // ---------- GitHub backup ----------
+  // The whole log lives in one JSON file in a private repo, read and written with the GitHub Contents API.
+  // Merge rule: union of sessions by id; when both sides have a session, the later `updated` wins;
+  // ids in `deleted` (from either side) are removed. Settings: the later `updated` wins.
+  const b64encode = (str) => { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach((b) => (bin += String.fromCharCode(b))); return btoa(bin); };
+  const b64decode = (b64) => { const bin = atob(b64.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); };
+  const SYNCED_SETTINGS = ['weeklyGoal', 'unit', 'nextDay'];
+  function mergeRemote(remote) {
+    const byId = {};
+    (remote.sessions || []).forEach((x) => { if (x && x.id) byId[x.id] = x; });
+    db.sessions.forEach((x) => { const r = byId[x.id]; if (!r || (x.updated || 0) >= (r.updated || 0)) byId[x.id] = x; });
+    const del = [...new Set([...(db.deleted || []), ...(remote.deleted || [])])];
+    db.deleted = del;
+    db.sessions = Object.values(byId).filter((x) => !del.includes(x.id));
+    const rs = remote.settings || {};
+    if ((rs.updated || 0) > (db.settings.updated || 0)) { SYNCED_SETTINGS.forEach((k) => { if (rs[k] != null) db.settings[k] = rs[k]; }); db.settings.updated = rs.updated; }
+  }
+  const ghPayload = () => JSON.stringify({ app: 'lift-log', version: 1, saved: new Date().toISOString(), settings: Object.assign({ updated: db.settings.updated || 0 }, ...SYNCED_SETTINGS.map((k) => ({ [k]: db.settings[k] }))), deleted: db.deleted, sessions: sortedSessions() }, null, 1);
+  function setGhStatus(t) { const el = $('#ghStatus'); if (el) el.textContent = t; }
+  let ghBusy = null;
+  function ghSync(quiet) {
+    const s = db.settings;
+    if (!s.ghRepo || !s.ghToken) { if (!quiet) toast('Add your repository and token first'); return Promise.resolve(false); }
+    if (!navigator.onLine) { setGhStatus('Offline: will sync when you are back online'); return Promise.resolve(false); }
+    if (ghBusy) return ghBusy.then(() => ghSync(quiet));
+    const url = `https://api.github.com/repos/${s.ghRepo}/contents/${encodeURIComponent(s.ghPath || 'lift-log.json')}`;
+    const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${s.ghToken}`, 'X-GitHub-Api-Version': '2022-11-28' };
+    const attempt = async (tries) => {
+      const before = JSON.stringify([db.sessions, db.deleted, SYNCED_SETTINGS.map((k) => db.settings[k])]);
+      const res = await fetch(url, { headers, cache: 'no-store' });
+      let sha;
+      if (res.status === 200) { const j = await res.json(); sha = j.sha; mergeRemote(JSON.parse(b64decode(j.content || '') || '{}')); }
+      else if (res.status !== 404) throw new Error(res.status === 401 ? 'token rejected' : res.status === 403 ? 'token lacks access to this repository' : `GitHub error ${res.status}`);
+      else if (tries === 2) { const r = await fetch(`https://api.github.com/repos/${s.ghRepo}`, { headers, cache: 'no-store' }); if (!r.ok) throw new Error('repository not found, or the token cannot see it'); }
+      save();
+      const body = { message: `Lift Log sync ${new Date().toISOString()}`, content: b64encode(ghPayload()) };
+      if (sha) body.sha = sha;
+      const put = await fetch(url, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(body) });
+      if ((put.status === 409 || put.status === 422) && tries > 0) return attempt(tries - 1); // someone else saved in between: merge again
+      if (!put.ok) throw new Error(put.status === 403 || put.status === 404 ? 'token cannot write to this repository' : `GitHub error ${put.status}`);
+      return before !== JSON.stringify([db.sessions, db.deleted, SYNCED_SETTINGS.map((k) => db.settings[k])]);
+    };
+    setGhStatus('Syncing…');
+    ghBusy = attempt(2).then((changed) => {
+      s.ghLastSync = new Date().toISOString(); save();
+      setGhStatus('Last synced: ' + new Date(s.ghLastSync).toLocaleString());
+      if (!quiet) toast('Synced with GitHub');
+      if (changed && !db.draft && !document.querySelector('#view input:focus')) route(); // show what came in from another device
+      return true;
+    }).catch((e) => { setGhStatus('Sync failed: ' + e.message); if (!quiet || /token|repository/.test(e.message)) toast('GitHub sync failed: ' + e.message); return false; })
+      .finally(() => { ghBusy = null; });
+    return ghBusy;
+  }
+  window.addEventListener('online', () => ghSync(true));
+
   // ---------- Boot ----------
   load();
   route();
+  ghSync(true);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // When an app update installs, reload once so the new version shows right away (a live workout is kept in the draft).
     const hadController = !!navigator.serviceWorker.controller;
@@ -684,5 +751,5 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   // Expose a tiny API for tests/debugging.
-  window.LiftLog = { suggest: (id) => suggest(EX[id]), stats, db: () => db, detectPRs, analyse: (id, sets) => analyse(EX[id], sets) };
+  window.LiftLog = { suggest: (id) => suggest(EX[id]), stats, db: () => db, detectPRs, analyse: (id, sets) => analyse(EX[id], sets), ghSync };
 })();

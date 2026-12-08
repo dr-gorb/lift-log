@@ -51,6 +51,19 @@ Everything lives in [`program.js`](program.js). Each exercise looks like:
 - How-to guides (the "How to do it" dropdown) live in [`guides.js`](guides.js), keyed by the same `id`. Start/finish photos are `images/guides/<id>-0.jpg` and `-1.jpg`, from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The Med Ball Rotational Throw has no photo because the database has no good match.
 - After editing, bump `CACHE` in `sw.js` (for example `liftlog-v5`) and the `?v=` numbers in `index.html` so phones pick up the change. The app reloads itself once when the update installs.
 
+## GitHub backup (recommended)
+
+Saves your whole history to one file (`lift-log.json`) in a **private** GitHub repository. The app loads it when it opens and saves after every workout, edit or delete. Set it up on each device you use and they stay in sync. If a phone is wiped, set it up again and your history comes back.
+
+1. Create a **private** repository, for example `dr-gorb/lift-log-data`. Leave it empty.
+2. Create a token: GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
+   - Repository access: **Only select repositories** → `lift-log-data`.
+   - Permissions → Repository permissions → **Contents: Read and write**. Nothing else.
+   - Pick an expiry (up to a year) and copy the token.
+3. In Lift Log → Settings → **GitHub backup**, enter `dr-gorb/lift-log-data` and paste the token. Tap **Sync now**.
+
+The token is stored only on that device and can only touch that one repository. If it expires, sync shows "token rejected": make a new one and paste it in. Logging works offline as always; changes sync the next time the app is online. If two devices change things at once, both changes are kept (deletes win over older copies).
+
 ## Google Sheet sync (optional)
 
 Mirrors your log into a spreadsheet, one row per set.
