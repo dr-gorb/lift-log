@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lift Log</title>
+  <meta name="theme-color" content="#151916">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lift Log">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">▲</span> Lift Log</div>
+    <button class="icon-btn" id="refreshBtn" title="Reload app" aria-label="Reload app">↻</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <a href="#today" data-tab="today">Today</a>
+    <a href="#history" data-tab="history">History</a>
+    <a href="#progress" data-tab="progress">Progress</a>
+    <a href="#plan" data-tab="plan">Plan</a>
+    <a href="#settings" data-tab="settings">Settings</a>
+  </nav>
+
+  <main id="view" aria-live="polite"></main>
+
+  <div id="restBar" class="restbar hidden" role="timer" aria-live="off">
+    <div class="rest-progress"><div id="restFill"></div></div>
+    <div class="rest-row">
+      <div class="rest-info"><div class="rest-label" id="restLabel">Rest</div><div class="rest-time" id="restTime">0:00</div></div>
+      <button class="btn small ghost" data-rest="-15">−15s</button>
+      <button class="btn small ghost" data-rest="15">+15s</button>
+      <button class="btn small" data-rest="skip">Skip</button>
+    </div>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modalCard"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="program.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
