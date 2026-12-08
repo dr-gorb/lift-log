@@ -48,6 +48,7 @@ Everything lives in [`program.js`](program.js). Each exercise looks like:
 - History is keyed by `id`. You can rename `name` freely; **don't change `id`** once you've logged it.
 - Optional fields: `type: 'assisted' | 'bodyweight' | 'power'`, `perHand: true`, `perSide: true`, `dropLast: true`.
 - `failure`: `last`, `all`, `near` or `none` (see the Plan tab).
+- How-to guides (the "How to do it" dropdown) live in [`guides.js`](guides.js), keyed by the same `id`.
 - After editing, bump `CACHE` in `sw.js` (for example `liftlog-v2`) so phones pick up the change.
 
 ## Google Sheet sync (optional)
@@ -68,7 +69,7 @@ Settings → **Export JSON** downloads everything. **Import JSON** merges by ses
 ## Files
 
 ```
-index.html  styles.css  app.js  program.js  manifest.json  sw.js
+index.html  styles.css  app.js  program.js  guides.js  manifest.json  sw.js
 icons/      apps-script/Code.gs
 ```
 

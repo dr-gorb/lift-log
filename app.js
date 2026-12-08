@@ -11,6 +11,15 @@
   const EX = {}; // id -> exercise (with dayId)
   P.days.forEach((d) => d.exercises.forEach((e) => { EX[e.id] = Object.assign({ type: 'weight' }, e, { dayId: d.id }); }));
   const dayById = (id) => P.days.find((d) => d.id === id);
+  const G = window.GUIDES || {};
+  const openGuides = new Set(); // keeps a guide open when its card re-renders
+  function guideHtml(id) {
+    const g = G[id]; if (!g) return '';
+    const list = (title, items, ordered) => (items && items.length ? `<div class="g-sec"><b>${title}</b><${ordered ? 'ol' : 'ul'}>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</${ordered ? 'ol' : 'ul'}></div>` : '');
+    return `<details class="guide" data-guide="${id}"${openGuides.has(id) ? ' open' : ''}><summary>How to do it</summary><div class="g-body">
+      ${list('Setup', g.setup)}${list('Each rep', g.steps, true)}${list('Avoid', g.avoid)}${g.alt ? `<div class="g-sec"><b>Machine taken?</b> ${esc(g.alt)}</div>` : ''}</div></details>`;
+  }
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches && d.matches('details.guide')) d.open ? openGuides.add(d.dataset.guide) : openGuides.delete(d.dataset.guide); }, true);
   const dayIndex = (id) => P.days.findIndex((d) => d.id === id);
 
   // ---------- Storage ----------
@@ -281,7 +290,7 @@
         <button class="btn small danger" id="discardBtn">Discard</button>
         <button class="btn small" id="finishBtn">Finish</button>
       </div>
-      <div class="card warmup"><h3>${esc(P.warmup.title)}</h3><ul>${P.warmup.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><div class="muted small" style="margin-top:6px">${esc(P.warmup.note)}</div></div>
+      <div class="card warmup"><h3>${esc(P.warmup.title)}</h3><ul>${P.warmup.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><div class="muted small" style="margin-top:6px">${esc(P.warmup.note)}</div>${guideHtml('warmup')}</div>
       ${day.exercises.map((e) => exCard(EX[e.id], sug[e.id])).join('')}
       <div class="card"><h3>Notes</h3><textarea class="notes" id="notes" placeholder="How did it feel?">${esc(d.notes)}</textarea></div>
       <button class="btn block" id="finishBtn2">Finish workout</button>`;
@@ -321,6 +330,7 @@
       <div class="rx">${chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${warn}</div>
       <div class="sugline">${g.last ? `Last: ${esc(g.last)} <span class="arrow">→</span> ` : ''}${esc(g.text)}</div>
       <div class="cue">${esc(ex.cue)}</div>
+      ${guideHtml(ex.id)}
       <div class="sets-head"><span>Set</span><span>${isAssisted(ex) ? 'Assist' : unit()}${ex.perHand ? '/hand' : ''}</span><span>Reps</span><span>RIR</span><span></span></div>
       ${rows.map((r, i) => { const ph = placeholders(ex, g, i, rows); const label = r.drop ? 'DROP' : rows.slice(0, i + 1).filter((x) => !x.drop).length; return `<div class="set-row${r.done ? ' done' : ''}" data-ex="${ex.id}" data-i="${i}">
         <span class="n${r.drop ? ' drop' : ''}">${label}</span>
@@ -560,8 +570,8 @@
         <li><b>Drop sets</b> (marked DROP) don't count toward progression.</li>
         <li>Dumbbell weights are per hand.</li></ul>
       <h3>Proximity to failure (RIR = reps in reserve)</h3><ul class="small">${Object.values(P.failureRules).map((f) => `<li><b>${esc(f.label)}:</b> ${esc(f.detail)}</li>`).join('')}</ul></div>
-      <div class="card warmup"><h3>Every day: ${esc(P.warmup.title)}</h3><ul>${P.warmup.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-      ${P.days.map((d) => `<div class="card"><h3>${esc(d.name)} <span class="muted small">${esc(d.focus)}</span></h3>${d.exercises.map((e) => { const ex = EX[e.id]; return `<div class="plan-ex"><b>${esc(ex.name)}</b><div class="meta">${ex.sets} × ${ex.min === ex.max ? ex.min : ex.min + '–' + ex.max}${ex.perSide ? '/side' : ''} · rest ${ex.rest}s · +${ex.inc ? fmtW(ex.inc) + ' ' + unit() + (ex.perHand ? '/hand' : '') : 'reps'}${isAssisted(ex) ? ' (assisted: lower = better)' : ''} · ${esc(P.failureRules[ex.failure].label)}</div><div class="meta"><i>${esc(ex.cue)}</i></div></div>`; }).join('')}</div>`).join('')}
+      <div class="card warmup"><h3>Every day: ${esc(P.warmup.title)}</h3><ul>${P.warmup.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${guideHtml('warmup')}</div>
+      ${P.days.map((d) => `<div class="card"><h3>${esc(d.name)} <span class="muted small">${esc(d.focus)}</span></h3>${d.exercises.map((e) => { const ex = EX[e.id]; return `<div class="plan-ex"><b>${esc(ex.name)}</b><div class="meta">${ex.sets} × ${ex.min === ex.max ? ex.min : ex.min + '–' + ex.max}${ex.perSide ? '/side' : ''} · rest ${ex.rest}s · +${ex.inc ? fmtW(ex.inc) + ' ' + unit() + (ex.perHand ? '/hand' : '') : 'reps'}${isAssisted(ex) ? ' (assisted: lower = better)' : ''} · ${esc(P.failureRules[ex.failure].label)}</div><div class="meta"><i>${esc(ex.cue)}</i></div>${guideHtml(ex.id)}</div>`; }).join('')}</div>`).join('')}
       <p class="muted small">Chest volume: Day A 9 sets + Day D 9 sets = 18/week. Edit the program in <code>program.js</code>.</p>`;
   }
 
