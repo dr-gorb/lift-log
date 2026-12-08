@@ -610,20 +610,23 @@
         <div class="row"><button class="btn small" id="pushBtn">Push to Sheet</button><button class="btn small ghost" id="pullBtn">Pull from Sheet</button></div>
         <p class="muted small" id="syncStatus">${s.lastSync ? 'Last sync: ' + new Date(s.lastSync).toLocaleString() : 'Never synced'}</p></div>
       <div class="card"><h3>Danger zone</h3><button class="btn small danger" id="resetBtn">Reset all data</button></div>
-      <p class="muted small">Lift Log · data is stored on this device only (plus your Sheet, if set).</p>`;
-    const bind = (id, fn) => $('#' + id).addEventListener('change', (e) => { fn(e.target.value); save(); });
+      <p class="muted small">Lift Log version 6 · data is stored on this device, plus your GitHub backup or Sheet if set.</p>`;
+    // Save on every keystroke/paste too: on iPhone, tapping a button right after pasting may not fire 'change'.
+    const bind = (id, fn) => ['change', 'input'].forEach((ev) => $('#' + id).addEventListener(ev, (e) => { fn(e.target.value); save(); }));
     bind('goal', (v) => { s.weeklyGoal = +v; s.updated = Date.now(); });
     bind('unit', (v) => { s.unit = v; s.updated = Date.now(); });
     bind('nextDay', (v) => { s.nextDay = +v; s.updated = Date.now(); });
     bind('ghRepo', (v) => (s.ghRepo = v.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '')));
     bind('ghToken', (v) => (s.ghToken = v.trim()));
-    $('#ghSyncBtn').addEventListener('click', () => ghSync(false));
+    const readGh = () => { s.ghRepo = $('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, ''); s.ghToken = $('#ghToken').value.trim(); save(); };
+    $('#ghSyncBtn').addEventListener('click', () => { readGh(); ghSync(false); });
     bind('syncUrl', (v) => (s.syncUrl = v.trim()));
     bind('syncToken', (v) => (s.syncToken = v.trim()));
     $('#exportBtn').addEventListener('click', exportJSON);
     $('#importFile').addEventListener('change', importJSON);
-    $('#pushBtn').addEventListener('click', () => pushSheet(false));
-    $('#pullBtn').addEventListener('click', pullSheet);
+    const readSheet = () => { s.syncUrl = $('#syncUrl').value.trim(); s.syncToken = $('#syncToken').value.trim(); save(); };
+    $('#pushBtn').addEventListener('click', () => { readSheet(); pushSheet(false); });
+    $('#pullBtn').addEventListener('click', () => { readSheet(); pullSheet(); });
     $('#resetBtn').addEventListener('click', () => {
       if (!confirm('Reset ALL data on this device? Your GitHub backup is not touched, and it will load again on the next sync.')) return;
       if (!confirm('Really? Export a backup first if unsure. This cannot be undone.')) return;
@@ -706,7 +709,7 @@
   let ghBusy = null;
   function ghSync(quiet) {
     const s = db.settings;
-    if (!s.ghRepo || !s.ghToken) { if (!quiet) toast('Add your repository and token first'); return Promise.resolve(false); }
+    if (!s.ghRepo || !s.ghToken) { if (!quiet) toast(!s.ghRepo ? 'Enter the repository, like dr-gorb/lift-log-data' : 'Paste your token first'); return Promise.resolve(false); }
     if (!navigator.onLine) { setGhStatus('Offline: will sync when you are back online'); return Promise.resolve(false); }
     if (ghBusy) return ghBusy.then(() => ghSync(quiet));
     const url = `https://api.github.com/repos/${s.ghRepo}/contents/${encodeURIComponent(s.ghPath || 'lift-log.json')}`;

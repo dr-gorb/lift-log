@@ -1,5 +1,5 @@
 // Network-first service worker with cache fallback (works with bad gym signal).
-const CACHE = 'liftlog-v5';
+const CACHE = 'liftlog-v6';
 const ASSETS = ['./', 'index.html', 'styles.css', 'program.js', 'guides.js', 'app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 // Exercise photos are cached too, so guides work offline. A failed photo never blocks install.
 const PHOTO_IDS = ['bench', 'incline_db', 'pec_deck', 'db_shoulder', 'lateral', 'pushdown', 'assisted_pullup', 'machine_row', 'lat_pulldown', 'rear_delt', 'bayesian_curl', 'hammer_preacher', 'knee_raise', 'hack_squat', 'rdl', 'split_squat', 'hip_thrust', 'leg_curl', 'woodchop', 'pallof', 'incline_press', 'chest_press', 'sa_row', 'cable_fly_lh', 'face_pull', 'cable_crunch', 'warmup_band', 'warmup_cat'];
