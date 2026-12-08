@@ -8,7 +8,7 @@ An offline workout tracker for a 4-day hypertrophy + golf-fitness program. Stati
 - **Plan:** the program and the rules.
 - **Settings:** weekly goal, JSON backup, optional Google Sheet sync.
 
-Data is stored on your phone in `localStorage` (`liftlog.v1`). An in-progress workout is saved on every keystroke, so closing the tab loses nothing.
+Data is stored on your phone in `localStorage` (`liftlog.v1`). On a new device the Today tab first asks whether to start fresh or load the Dec 8 trainer session, so anyone can use the app without GitHub. An in-progress workout is saved on every keystroke, so closing the tab loses nothing.
 
 ## Install on iPhone
 

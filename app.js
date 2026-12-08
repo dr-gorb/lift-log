@@ -34,9 +34,8 @@
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
     if (!db || !Array.isArray(db.sessions)) {
-      db = { sessions: JSON.parse(JSON.stringify(P.seedSessions || [])), settings: Object.assign({}, DEFAULT_SETTINGS), draft: null };
-      const last = db.sessions[db.sessions.length - 1];
-      if (last) db.settings.nextDay = (dayIndex(last.dayId) + 1) % P.days.length;
+      // New device: start empty and ask on the Today tab whether to load the trainer session.
+      db = { sessions: [], settings: Object.assign({}, DEFAULT_SETTINGS), draft: null, deleted: [], firstRun: true };
       save();
     }
     db.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings);
@@ -245,9 +244,28 @@
   });
 
   // ---------- TODAY ----------
+  function loadSeed() {
+    const seed = JSON.parse(JSON.stringify(P.seedSessions || []));
+    seed.forEach((x) => { if (!db.sessions.some((y) => y.id === x.id) && !db.deleted.includes(x.id)) db.sessions.push(x); });
+    const last = seed[seed.length - 1];
+    if (last) { db.settings.nextDay = (dayIndex(last.dayId) + 1) % P.days.length; db.settings.updated = Date.now(); }
+  }
+  function renderWelcome() {
+    const seed = (P.seedSessions || [])[0];
+    $('#view').innerHTML = `<div class="card upnext"><div class="eyebrow">Welcome</div><h3>Set up Lift Log</h3>
+      <p class="small">How do you want to start?</p>
+      <button class="btn block" id="freshBtn">Start fresh</button>
+      ${seed ? `<p class="muted small" style="margin:14px 0 8px">Or load the trainer session from ${fmtDate(seed.date)} (${esc((dayById(seed.dayId) || {}).name || '')}, ${seed.sets.length} sets) as the first workout:</p>
+      <button class="btn block ghost" id="seedBtn">Load trainer session</button>` : ''}
+      <p class="muted small" style="margin-top:14px">Already use Lift Log with GitHub backup? Go to <a href="#settings" style="color:var(--accent-strong)">Settings</a>, connect it, and your history loads here.</p></div>`;
+    $('#freshBtn').addEventListener('click', () => { db.firstRun = false; db.settings.nextDay = 0; save(); renderToday(); });
+    const sb = $('#seedBtn'); if (sb) sb.addEventListener('click', () => { db.firstRun = false; loadSeed(); save(); renderToday(); toast('Trainer session loaded'); ghSync(true); });
+  }
+
   function renderToday() {
     clearInterval(elapsedT);
     if (db.draft) return renderWorkout();
+    if (db.firstRun) return renderWelcome();
     const s = stats();
     const day = P.days[db.settings.nextDay % P.days.length];
     $('#view').innerHTML = `
@@ -613,7 +631,7 @@
         <div class="row"><button class="btn small" id="pushBtn">Push to Sheet</button><button class="btn small ghost" id="pullBtn">Pull from Sheet</button></div>
         <p class="muted small" id="syncStatus">${s.lastSync ? 'Last sync: ' + new Date(s.lastSync).toLocaleString() : 'Never synced'}</p></div>
       <div class="card"><h3>Danger zone</h3><button class="btn small danger" id="resetBtn">Reset all data</button></div>
-      <p class="muted small">Lift Log version 7 · data is stored on this device, plus your GitHub backup or Sheet if set.</p>`;
+      <p class="muted small">Lift Log version 8 · data is stored on this device, plus your GitHub backup or Sheet if set.</p>`;
     // Save on every keystroke/paste too: on iPhone, tapping a button right after pasting may not fire 'change'.
     const bind = (id, fn) => ['change', 'input'].forEach((ev) => $('#' + id).addEventListener(ev, (e) => { fn(e.target.value); save(); }));
     bind('goal', (v) => { s.weeklyGoal = +v; s.updated = Date.now(); });
@@ -633,7 +651,7 @@
     $('#resetBtn').addEventListener('click', () => {
       if (!confirm('Reset ALL data on this device? Your GitHub backup is not touched, and it will load again on the next sync.')) return;
       if (!confirm('Really? Export a backup first if unsure. This cannot be undone.')) return;
-      const keep = { ghRepo: db.settings.ghRepo, ghToken: db.settings.ghToken }; localStorage.removeItem(KEY); load(); db.sessions = []; Object.assign(db.settings, keep, { nextDay: 0, ghLastSync: null }); save(); toast('Data on this device reset'); renderSettings();
+      const keep = { ghRepo: db.settings.ghRepo, ghToken: db.settings.ghToken }; localStorage.removeItem(KEY); load(); Object.assign(db.settings, keep, { nextDay: 0, ghLastSync: null }); save(); toast('Data on this device reset'); renderSettings();
     });
   }
   function exportJSON() {
@@ -701,6 +719,7 @@
     const byId = {};
     (remote.sessions || []).forEach((x) => { if (x && x.id) byId[x.id] = x; });
     db.sessions.forEach((x) => { const r = byId[x.id]; if (!r || (x.updated || 0) >= (r.updated || 0)) byId[x.id] = x; });
+    if ((remote.sessions || []).length) db.firstRun = false; // history came from GitHub: skip the welcome screen
     const del = [...new Set([...(db.deleted || []), ...(remote.deleted || [])])];
     db.deleted = del;
     db.sessions = Object.values(byId).filter((x) => !del.includes(x.id));
