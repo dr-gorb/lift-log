@@ -246,6 +246,7 @@
 
   // ---------- TODAY ----------
   function renderToday() {
+    clearInterval(elapsedT);
     if (db.draft) return renderWorkout();
     const s = stats();
     const day = P.days[db.settings.nextDay % P.days.length];
@@ -305,7 +306,9 @@
       ${day.exercises.map((e) => exCard(EX[e.id], sug[e.id])).join('')}
       <div class="card"><h3>Notes</h3><textarea class="notes" id="notes" placeholder="How did it feel?">${esc(d.notes)}</textarea></div>
       <button class="btn block" id="finishBtn2">Finish workout</button>`;
-    const tick = () => { const el = $('#elapsed'); if (el) el.textContent = clock((Date.now() - new Date(d.start)) / 1000); };
+    // One timer only, always reading the current workout (an old timer from a discarded workout caused flicker).
+    clearInterval(elapsedT);
+    const tick = () => { const el = $('#elapsed'); if (!el || !db.draft) { clearInterval(elapsedT); return; } el.textContent = clock((Date.now() - new Date(db.draft.start)) / 1000); };
     tick(); elapsedT = setInterval(tick, 1000);
     $('#discardBtn').addEventListener('click', () => { if (confirm('Discard this workout? Logged sets will be lost.')) { db.draft = null; save(); stopRest(); renderToday(); } });
     $('#finishBtn').addEventListener('click', finishWorkout);
@@ -610,7 +613,7 @@
         <div class="row"><button class="btn small" id="pushBtn">Push to Sheet</button><button class="btn small ghost" id="pullBtn">Pull from Sheet</button></div>
         <p class="muted small" id="syncStatus">${s.lastSync ? 'Last sync: ' + new Date(s.lastSync).toLocaleString() : 'Never synced'}</p></div>
       <div class="card"><h3>Danger zone</h3><button class="btn small danger" id="resetBtn">Reset all data</button></div>
-      <p class="muted small">Lift Log version 6 · data is stored on this device, plus your GitHub backup or Sheet if set.</p>`;
+      <p class="muted small">Lift Log version 7 · data is stored on this device, plus your GitHub backup or Sheet if set.</p>`;
     // Save on every keystroke/paste too: on iPhone, tapping a button right after pasting may not fire 'change'.
     const bind = (id, fn) => ['change', 'input'].forEach((ev) => $('#' + id).addEventListener(ev, (e) => { fn(e.target.value); save(); }));
     bind('goal', (v) => { s.weeklyGoal = +v; s.updated = Date.now(); });
